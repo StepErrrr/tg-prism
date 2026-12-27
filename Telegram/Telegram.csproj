@@ -1,3 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup></PropertyGroup>
-<ItemGroup><ProjectReference Include="../Core/Core.csproj"/><PackageReference Include="tdlib.native.win-x64" Version="1.8.72"/></ItemGroup></Project>
+<ItemGroup><ProjectReference Include="../Core/Core.csproj"/><PackageReference Include="tdlib.native.win-x64" Version="1.8.72"/><InternalsVisibleTo Include="Tests"/></ItemGroup></Project>
+
