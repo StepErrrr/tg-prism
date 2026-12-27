@@ -2,7 +2,9 @@
 
 [Русский](README.ru.md) · [Downloads](https://github.com/StepErrrr/tg-prism/releases) · [Build and validation](docs/BUILD.md)
 
-An unofficial desktop companion using the Telegram API. Independent of Telegram. Early access with a Russian interface, Unicode messages and English/Russian manual translation. Live account delivery and microphone workflows still require verification.
+An unofficial desktop companion using the Telegram API. Independent of Telegram. Early access with Russian and English settings, Windows 11 Acrylic, live preview, QR and phone sign-in support. Live account delivery and microphone workflows still require verification.
+
+<img src="docs/center-light.png" width="760" alt="Ambient Island settings in English">
 
 <img src="docs/preview.png" width="398" alt="Two-second demo notification">
 
@@ -12,7 +14,7 @@ An unofficial desktop companion using the Telegram API. Independent of Telegram.
 
 1. Use Windows 11 x64 build 22621+ with [Microsoft Visual C++ x64](https://aka.ms/vs/17/release/vc_redist.x64.exe). Verify the installer or portable ZIP with Get-FileHash against SHA256SUMS.txt. Binaries are unsigned. Follow Windows security warnings. .NET is bundled.
 2. Run Setup for your own user or extract the entire ZIP. Start TGPrism.exe. Try **TGPrism.exe --demo** for separate synthetic data and a test notification in the tray. Demo never connects to Telegram.
-3. For a real connection, register your own application at [my.telegram.org](https://my.telegram.org/apps). Enter API ID and hash only in Settings, then your phone, login code and 2FA if requested. Use an existing account. Reopen Settings from the tray if interrupted. Unusual login challenges may require an official client.
+3. Existing configured profiles are reused. **The public build has no developer registration embedded. New sign-ins require a configured distribution or [developer setup](docs/BUILD.md#registration).** In a configured build choose Telegram account → Show QR code, then Telegram → Settings → Devices → Link Desktop Device on your phone. Alternatively choose phone login and enter the code and 2FA only in the app. Use an existing account. Reopen Settings from the tray if interrupted. Unusual login challenges may require an official client.
 4. Hover at the top center or press **Ctrl+Alt+P**. Click a chat, review the target and press Enter to send. Shift+Enter adds a line. Escape collapses and keeps drafts in memory. Toggle the star or hide an individual chat in the editor. Ctrl+Alt+H masks content. A zero-opacity island can be restored via tray or hotkey. Turn off duplicate desktop alerts in your other client if needed.
 
 <img src="docs/reply.png" width="398" alt="Quick reply using synthetic messages">

@@ -1,7 +1,7 @@
 [Setup]
 AppId=TGPrism.StepErrrr
 AppName=TG Prism
-AppVersion=0.1.0
+AppVersion=0.2.0
 DefaultDirName={localappdata}\Programs\TG Prism
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
@@ -10,7 +10,7 @@ MinVersion=10.0.22621
 UninstallDisplayIcon={app}\TGPrism.exe
 SetupIconFile=..\App\Prism.ico
 OutputDir=..\artifacts
-OutputBaseFilename=TGPrism-0.1.0-x64-Setup
+OutputBaseFilename=TGPrism-0.2.0-x64-Setup
 Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern

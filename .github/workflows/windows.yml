@@ -18,6 +18,9 @@ jobs:
           dotnet-version: 10.0.405
       - run: ./packaging/build.ps1
         shell: pwsh
+      - name: Verify install and removal
+        run: ./packaging/test-install.ps1
+        shell: pwsh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: TGPrism-x64
@@ -40,9 +43,9 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           $PSNativeCommandUseErrorActionPreference=$true
-          if($env:GITHUB_REF_NAME -notmatch '^v0\.1\.0(-[a-z0-9.]+)?$'){ throw 'Check version' }
+          if($env:GITHUB_REF_NAME -notmatch '^v0\.2\.0(-[a-z0-9.]+)?$'){ throw 'Check version' }
           gh run download $env:GITHUB_RUN_ID -R $env:GITHUB_REPOSITORY -n TGPrism-x64
           $files=(Get-ChildItem TGPrism-*,SHA256SUMS.txt).FullName
           $flags=@()
           if($env:GITHUB_REF_NAME.Contains('-')){$flags+='--prerelease'}
-          gh release create $env:GITHUB_REF_NAME -R $env:GITHUB_REPOSITORY --verify-tag --title "TG Prism $env:GITHUB_REF_NAME" --notes "Unofficial Windows x64 companion. Unsigned. Requires Windows 11 22H2+ and Visual C++ x64. See README for manual login, limitations and validation." @flags @files
+          gh release create $env:GITHUB_REF_NAME -R $env:GITHUB_REPOSITORY --verify-tag --title "TG Prism $env:GITHUB_REF_NAME" --notes "Unofficial Windows x64 companion. Unsigned. Requires Windows 11 22H2+ and Visual C++ x64. Preview with glass control center, QR and phone login support. Public binaries do not embed Telegram developer credentials. New sign-ins require developer configuration. See README." @flags @files

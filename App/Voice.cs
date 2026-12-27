@@ -30,7 +30,7 @@ public partial class Shell
     }
     void Translate(Note n, string language)
     {
-        if (MessageBox.Show(this, "Запросить перевод этого сообщения у Telegram?", "TG Prism", MessageBoxButton.YesNo) == MessageBoxResult.Yes && selected == n && !O.Privacy)
+        if (MessageBox.Show(this, L("Запросить перевод этого сообщения у Telegram?", "Request a translation of this message from Telegram?"), "TG Prism", MessageBoxButton.YesNo) == MessageBoxResult.Yes && selected == n && !O.Privacy)
             feed?.Translate(n, language);
     }
     void Media(long chat, long id, string value, bool audio)
@@ -47,24 +47,24 @@ public partial class Shell
         {
             player?.Dispose();
             player = new();
-            player.MediaFailed += (_, _) => Dispatcher.InvokeAsync(() => { if (result != null) result.Text = "Кодек недоступен"; });
+            player.MediaFailed += (_, _) => Dispatcher.InvokeAsync(() => { if (result != null) result.Text = L("Кодек недоступен", "Codec unavailable"); });
             player.Source = MediaSource.CreateFromUri(new Uri(value));
             player.Play();
         }
-        catch { if (result != null) result.Text = "Сбой воспроизведения"; }
+        catch { if (result != null) result.Text = L("Сбой воспроизведения", "Playback failed"); }
     }
     void Record(Note n)
     {
         if (recorder != null || pending.ContainsKey(n.Chat) || stage != "Ready")
             return;
-        var label = T("Микрофон выключен · до 60 секунд", 14, mint);
+        var label = T(L("Микрофон выключен · до 60 секунд", "Microphone off · up to 60 seconds"), 14, mint);
         var start = Btn("Начать запись", () => { });
         var stop = Btn("Стоп", () => { });
         var play = Btn("Прослушать", () => { });
         var submit = Btn("Отправить", () => { }, null, true);
         stop.IsEnabled = play.IsEnabled = submit.IsEnabled = false;
         var dialog = recorder = Dialog("Голосовое сообщение", Stack(T(n.Title(O), 18, ink, true), label, Line(start, stop, play, submit)));
-        dialog.Height = 190;
+        dialog.Height = 233;
         var file = Path.Combine(store.Root, Guid.NewGuid() + ".m4a");
         bool handed = false;
         var limit = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
@@ -84,7 +84,7 @@ public partial class Shell
         dialog.Closed += (_, _) => { limit.Stop(); player?.Dispose(); player = null; Clean(); recorder = null; };
         start.Click += async (_, _) =>
         {
-            if (MessageBox.Show(dialog, "Разрешить TG Prism включить микрофон и записать звук в локальный файл?", "Микрофон", MessageBoxButton.YesNo) != MessageBoxResult.Yes || dialog != recorder)
+            if (MessageBox.Show(dialog, L("Разрешить TG Prism включить микрофон и записать звук в локальный файл?", "Allow TG Prism to record microphone audio to a local file?"), L("Микрофон", "Microphone"), MessageBoxButton.YesNo) != MessageBoxResult.Yes || dialog != recorder)
                 return;
             start.IsEnabled = false;
             try
@@ -104,11 +104,11 @@ public partial class Shell
                 if (dialog != recorder)
                     return;
                 begin = now;
-                label.Text = "Идёт запись…";
+                label.Text = L("Идёт запись…", "Recording…");
                 stop.IsEnabled = true;
                 limit.Start();
             }
-            catch { if (dialog == recorder) { label.Text = "Проверьте разрешение на микрофон"; Clean(); } }
+            catch { if (dialog == recorder) { label.Text = L("Проверьте разрешение на микрофон", "Check microphone permissions"); Clean(); } }
         };
         async void Finish()
         {
@@ -124,10 +124,10 @@ public partial class Shell
                 duration = (int)Math.Max(1, (now - begin) / 1000);
                 microphone.Dispose();
                 microphone = null;
-                label.Text = $"Готово · {duration} с";
+                label.Text = L($"Готово · {duration} с", $"Ready · {duration} s");
                 play.IsEnabled = submit.IsEnabled = true;
             }
-            catch { if (dialog == recorder) { Clean(); label.Text = "Запись не сохранена"; } }
+            catch { if (dialog == recorder) { Clean(); label.Text = L("Запись не сохранена", "Recording was not saved"); } }
         }
         limit.Tick += (_, _) => Finish();
         stop.Click += (_, _) => Finish();

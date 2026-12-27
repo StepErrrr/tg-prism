@@ -15,6 +15,8 @@ public sealed class Td(Credentials creds, string folder, Options options) : IFee
     [DllImport(Lib)] static extern IntPtr td_json_client_execute(IntPtr client, [MarshalAs(UnmanagedType.LPUTF8Str)] string request);
     public static string Version() => Marshal.PtrToStringUTF8(td_json_client_execute(0, "{\"@type\":\"getOption\",\"name\":\"version\"}")) ?? "";
     public event Action<long, long, string, bool>? Media;
+    public event Action<string>? LoginLink;
+    public static J QrRequest() => new() { ["@type"] = "requestQrCodeAuthentication", ["other_user_ids"] = new JsonArray() };
     public event Action<Note, bool>? Changed;
     public event Action<string, string>? Status;
     public event Action<long, long, bool, string>? Sent;
@@ -72,6 +74,9 @@ public sealed class Td(Credentials creds, string folder, Options options) : IFee
     {
         switch (state)
         {
+            case "QR":
+                Call(QrRequest(), "auth");
+                break;
             case "Phone":
                 Call(new()
                 {
@@ -129,8 +134,15 @@ public sealed class Td(Credentials creds, string folder, Options options) : IFee
                     ["system_language_code"] = "ru",
                     ["device_model"] = "TG Prism",
                     ["system_version"] = "Windows 11",
-                    ["application_version"] = "0.1.0"
+                    ["application_version"] = "0.2.0"
                 }, "auth");
+                break;
+            case "WaitOtherDeviceConfirmation":
+                var link = state?["link"]?.ToString();
+                if (link is { Length: > 11 and < 1024 } && link.StartsWith("tg://login?token=", StringComparison.Ordinal) && link.Length > 17)
+                    LoginLink?.Invoke(link);
+                else
+                    Status?.Invoke("Unsupported", "Invalid QR response");
                 break;
             case "WaitPhoneNumber":
                 Status?.Invoke("Phone", "Телефон с кодом страны");
@@ -437,6 +449,3 @@ public sealed class Td(Credentials creds, string folder, Options options) : IFee
         }
     }
 }
-
-
-

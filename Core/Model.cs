@@ -7,6 +7,9 @@ public enum Mode
 }
 public record Options
 {
+    public string Language { get; set; } = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru" ? "ru" : "en";
+    public int Tint { get; set; } = 77;
+    public bool Blur { get; set; } = true;
     public int Visibility { get; set; } = 45;
     public int Width { get; set; } = 58;
     public int Panel { get; set; } = 398;
@@ -58,6 +61,7 @@ public record Options
     {
         Width = Math.Clamp(Width, 48, 64);
         Panel = Math.Clamp(Panel, 350, 560);
+        Tint = Math.Clamp(Tint, 50, 100);
         Visibility = Math.Clamp(Visibility, 0, 100);
         Duration = Math.Clamp(Duration, 500, 30000);
         Hover = Math.Clamp(Hover, 50, 2000);
@@ -69,8 +73,8 @@ public record Options
 public record Note(long Chat, long Id, string Name, string Body, int Count, bool Muted = false, bool Secret = false, string? Avatar = null, long Date = 0, int Voice = 0, bool Saveable = true)
 {
     public bool Mask(Options o) => Secret || o.Privacy || o.Private.Contains(Chat);
-    public string Title(Options o) => Mask(o) ? "Личный чат" : Name;
-    public string Text(Options o) => Mask(o) ? "Содержимое скрыто" : Body;
+    public string Title(Options o) => Mask(o) ? o.Language == "en" ? "Private chat" : "Личный чат" : Name;
+    public string Text(Options o) => Mask(o) ? o.Language == "en" ? "Content hidden" : "Содержимое скрыто" : Body;
 }
 public class Island(Options options)
 {
@@ -188,6 +192,3 @@ public sealed class Demo : IFeed
     {
     }
 }
-
-
-

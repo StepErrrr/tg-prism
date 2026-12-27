@@ -39,6 +39,9 @@ public partial class Shell
     static Border Box(UIElement child, Brush background, int radius = 12, int pad = 6) => new() { Child = child, CornerRadius = new(radius), Background = background, Padding = new(pad) };
     Button Btn(string label, Action click, string? help = null, bool accent = false)
     {
+        label = Local(label);
+        if (help != null)
+            help = Local(help);
         var btn = new Button { Content = T(label, 13, accent ? mint : ink, true), ToolTip = help ?? label, Background = accent ? B("#2832C6BE") : wash, BorderThickness = new(0), Padding = new(9, 5, 9, 5), Margin = new(2), Cursor = Cursors.Hand };
         var shape = new FrameworkElementFactory(typeof(Border));
         shape.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
@@ -46,22 +49,23 @@ public partial class Shell
         shape.SetValue(Border.PaddingProperty, new TemplateBindingExtension(PaddingProperty));
         shape.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
         btn.Template = new ControlTemplate(typeof(Button)) { VisualTree = shape };
-        var normal = btn.Background;
-        btn.MouseEnter += (_, _) => btn.Background = B("#596F9EE2");
-        btn.MouseLeave += (_, _) => btn.Background = normal;
+        Brush? normal = null;
+        btn.MouseEnter += (_, _) => { normal = btn.Background; btn.Background = B("#3973A7DC"); if (Speed > 0) { btn.Opacity = .78; Animate(btn, OpacityProperty, 1, 125); } };
+        btn.MouseLeave += (_, _) => { if (normal != null) btn.Background = normal; };
         AutomationProperties.SetName(btn, help ?? label);
         btn.Click += (_, _) => click();
         return btn;
     }
     TextBox Field(string name, string value = "")
     {
-        var t = new TextBox { Text = value, ToolTip = name, Background = wash, Foreground = ink, CaretBrush = mint, BorderThickness = new(0), Padding = new(8, 6, 8, 6), Margin = new(2), FontSize = 14, MaxLength = 4096 };
+        name = Local(name);
+        var t = new TextBox { Template = (ControlTemplate)templates["Entry"], Text = value, ToolTip = name, Background = wash, Foreground = ink, CaretBrush = mint, BorderThickness = new(0), Padding = new(8, 6, 8, 6), Margin = new(2), FontSize = 14, MaxLength = 4096 };
         AutomationProperties.SetName(t, name);
         return t;
     }
     CheckBox Toggle(string name, bool value, Action<bool> change)
     {
-        var c = new CheckBox { Content = name, Foreground = ink, IsChecked = value, Margin = new(4, 6, 4, 6) };
+        var c = new CheckBox { Template = (ControlTemplate)templates["Switch"], Content = Local(name), Foreground = ink, IsChecked = value, Margin = new(2, 6, 2, 6) };
         c.Click += (_, _) => change(c.IsChecked == true);
         return c;
     }
@@ -109,20 +113,20 @@ public partial class Shell
     string query = "";
     UIElement PanelView()
     {
-        var heading = Line(T("◭  Prism", 19, mint, true), T(demo ? "   ДЕМО" : "   " + chats.Values.Sum(n => n.Count) + " новых", 12, dim));
+        var heading = Line(T("◭  Prism", 19, mint, true), T(demo ? L("   ДЕМО", "   DEMO") : "   " + chats.Values.Sum(n => n.Count) + L(" новых", " unread"), 12, dim));
         var bar = Split(heading, Line(Btn(vm.Pinned ? "●" : "○", () => { vm.Pinned = !vm.Pinned; Render(true); }, "Закрепить", vm.Pinned), Btn("⚙", Settings, "Настройки"), Btn("×", Collapse, "Свернуть")), T(""));
         search = Field("Поиск по последним сообщениям", query);
         search.MinWidth = 115;
         search.GotKeyboardFocus += (_, _) => vm.Pinned = true;
         search.PreviewMouseDown += (_, _) => FocusMode(true);
         search.TextChanged += (_, _) => { query = search.Text; RefreshRows(); };
-        var find = Split(T("Поиск  ", 13, dim), Btn(starred ? "★" : "☆", () => { starred = !starred; Render(true); }, "Только важные", starred), search);
+        var find = Split(T(Local("Поиск  "), 13, dim), Btn(starred ? "★" : "☆", () => { starred = !starred; Render(true); }, "Только важные", starred), search);
         find.Margin = new(0, 10, 0, 7);
         if (rows.Parent is ScrollViewer old)
             old.Content = null;
         var scroll = new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         RefreshRows();
-        var foot = Split(T(status, 12, dim), Line(Btn("Сводка", Summary), Btn("Сейф", VaultView)), T(""));
+        var foot = Split(T(Local(status), 12, dim), Line(Btn("Сводка", Summary), Btn("Сейф", VaultView)), T(""));
         var p = new DockPanel();
         DockPanel.SetDock(bar, Dock.Top);
         DockPanel.SetDock(find, Dock.Top);
@@ -146,7 +150,7 @@ public partial class Shell
         }
         if (rows.Children.Count == 0)
         {
-            rows.Children.Add(T(stage == "Ready" ? "Здесь пока пусто" : "TG Prism · неофициальный клиент Telegram", 14, dim));
+            rows.Children.Add(T(stage == "Ready" ? L("Здесь пока пусто", "No messages yet") : L("TG Prism · неофициальный клиент Telegram", "TG Prism · unofficial Telegram client"), 14, dim));
             if (stage != "Ready")
                 rows.Children.Add(Btn("Подключить Telegram", Settings));
         }
@@ -196,7 +200,7 @@ public partial class Shell
             tools.Children.RemoveAt(2);
         }
         if (mask)
-            return Stack(head, msg, T("Отключите скрытие для ответа", 13, dim));
+            return Stack(head, msg, T(L("Отключите скрытие для ответа", "Unmask this chat to reply"), 13, dim));
         var field = input = Field("Ответ", vm.Drafts.GetValueOrDefault(id, ""));
         field.TextWrapping = TextWrapping.Wrap;
         field.Height = 62;
@@ -204,15 +208,15 @@ public partial class Shell
         field.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         field.TextChanged += (_, _) => { vm.Drafts[id] = field.Text; if (now - typed > 5000 && field.Text.Length > 0) { typed = now; feed?.Typing(n); } };
         field.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None) { e.Handled = true; Submit(); } };
-        result = T(status, 12, dim);
+        result = T(Local(status), 12, dim);
         send = Btn("Отправить ↑", Submit, null, true);
         if (pending.TryGetValue(id, out var p))
         {
             field.IsReadOnly = true;
             send.IsEnabled = p.Retry != 0;
-            send.Content = T(p.Retry == 0 ? "В очереди" : "Повторить", 13, mint);
+            send.Content = T(p.Retry == 0 ? L("В очереди", "Queued") : L("Повторить", "Retry"), 13, mint);
         }
-        return Stack(head, msg, T(Safe.Shield(n.Body), 12, mint), tools, Line(Btn("RU", () => Translate(n, "ru"), "Перевод через Telegram"), Btn("EN", () => Translate(n, "en"), "Перевод через Telegram"), Btn("Микрофон", () => Record(n), "Записать голосовое сообщение"), n.Voice != 0 ? Btn("▶", () => feed?.Listen(n), "Скачать и слушать") : T("")), field, Split(Toggle("Цитата", quote, x => quote = x), send, Btn("☺", () => { field.Focus(); field.SelectedText = "🙂"; field.CaretIndex = field.Text.Length; }, "Вставить эмодзи")), result);
+        return Stack(head, msg, T(Local(Safe.Shield(n.Body)), 12, mint), tools, Line(Btn("RU", () => Translate(n, "ru"), "Перевод через Telegram"), Btn("EN", () => Translate(n, "en"), "Перевод через Telegram"), Btn("Микрофон", () => Record(n), L("Записать голосовое сообщение", "Record voice message")), n.Voice != 0 ? Btn("▶", () => feed?.Listen(n), L("Скачать и слушать", "Download and play")) : T("")), field, Split(Toggle("Цитата", quote, x => quote = x), send, Btn("☺", () => { field.Focus(); field.SelectedText = "🙂"; field.CaretIndex = field.Text.Length; }, "Вставить эмодзи")), result);
     }
     void Submit()
     {
@@ -223,7 +227,7 @@ public partial class Shell
         pending[n.Chat] = (input.Text, 0);
         input.IsReadOnly = true;
         send!.IsEnabled = false;
-        result!.Text = "Отправка…";
+        result!.Text = L("Отправка…", "Sending…");
         feed.Send(n, input.Text, quote, p.Retry);
     }
     void Delivery(long id, long retry, bool ok, string msg)
@@ -251,7 +255,7 @@ public partial class Shell
     {
         if (value.Length == 0 || value.Length > 4096 || O.Privacy)
             return;
-        status = vault.Add(new(value, hash ?? Vault.Hash(value), due)) ? due == null ? "Сохранено" : "Напоминание создано" : "Уже сохранено";
+        status = vault.Add(new(value, hash ?? Vault.Hash(value), due)) ? due == null ? L("Сохранено", "Saved") : L("Напоминание создано", "Reminder set") : L("Уже сохранено", "Already saved");
         store.Save("vault", vault);
         if (result != null)
             result.Text = status;
@@ -284,9 +288,6 @@ public partial class Shell
     void Summary()
     {
         var unread = chats.Values.Where(x => x.Count > 0).ToArray();
-        MessageBox.Show(this, string.Join("\n", unread.OrderByDescending(x => x.Count).Take(12).Select(n => n.Title(O) + "  ·  " + n.Count)) + "\n\nЧатов с непрочитанными · " + unread.Length + "\nСообщений · " + unread.Sum(n => n.Count) + (O.Stats ? $"\n\nTG Wrapped · {activity.Year}\nДней активности · {activity.Days.Count}\nУведомлений · {activity.Incoming}\nОтправлено из Prism · {activity.Outgoing}" : ""), "TG Prism · локальная сводка");
+        MessageBox.Show(this, string.Join("\n", unread.OrderByDescending(x => x.Count).Take(12).Select(n => n.Title(O) + "  ·  " + n.Count)) + L("\n\nЧатов с непрочитанными · ", "\n\nUnread chats · ") + unread.Length + L("\nСообщений · ", "\nMessages · ") + unread.Sum(n => n.Count) + (O.Stats ? L($"\n\nTG Wrapped · {activity.Year}\nДней активности · {activity.Days.Count}\nУведомлений · {activity.Incoming}\nОтправлено из Prism · {activity.Outgoing}", $"\n\nTG Wrapped · {activity.Year}\nDays active · {activity.Days.Count}\nNotifications · {activity.Incoming}\nSent from Prism · {activity.Outgoing}") : ""), L("TG Prism · локальная сводка", "TG Prism · local summary"));
     }
 }
-
-
-

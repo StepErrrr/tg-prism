@@ -67,7 +67,7 @@ public partial class Shell : Window
             Visible = true,
             ContextMenuStrip = new()
         };
-        void Menu(string t, Action a) => tray.ContextMenuStrip.Items.Add(t, null, (_, _) => a());
+        void Menu(string t, Action a) => tray.ContextMenuStrip.Items.Add(Local(t), null, (_, _) => a());
         Menu("Открыть", Reveal);
         Menu("Настройки", Settings);
         Menu("Пауза / продолжить", () => { pause = !pause; tray.Text = pause ? "TG Prism · пауза" : "TG Prism"; Check(); });
@@ -77,9 +77,9 @@ public partial class Shell : Window
         Menu("Выход", Quit);
         tray.DoubleClick += (_, _) => Reveal();
         MouseEnter += (_, _) => { leave.Stop(); vm.Hovering = true; After(hover, O.Hover); };
-        hover.Tick += (_, _) => { hover.Stop(); if (IsMouseOver && !vm.Blocked) { vm.Open = true; Render(); } };
+        hover.Tick += (_, _) => { hover.Stop(); if (vm.Hovering && !vm.Blocked) { vm.Open = true; Render(); } };
         MouseLeave += (_, _) => { hover.Stop(); vm.Hovering = false; After(leave, 470); };
-        leave.Tick += (_, _) => { leave.Stop(); if (!IsMouseOver) { vm.Leave(); Render(); } };
+        leave.Tick += (_, _) => { leave.Stop(); if (!vm.Hovering) { vm.Leave(); Render(); } };
         PreviewMouseLeftButtonDown += (_, e) => { if (drag) { CaptureMouse(); e.Handled = true; } else if (current is Mode.Ambient or Mode.Preview) { e.Handled = true; Reveal(); } };
         PreviewMouseLeftButtonUp += (_, _) =>
         {
@@ -99,16 +99,17 @@ public partial class Shell : Window
         timer.Tick += (_, _) => { timer.Stop(); Render(); };
         pulse.Tick += (_, _) => Check();
         pulse.Start();
+        SystemEvents.UserPreferenceChanged += StyleChanged;
         SystemEvents.SessionSwitch += Session;
         SystemEvents.DisplaySettingsChanged += Display;
         SystemEvents.PowerModeChanged += Power;
         DpiChanged += (_, _) => Dispatcher.InvokeAsync(Place);
-        SizeChanged += (_, _) => Place();
+        SizeChanged += (_, _) => { glass.CornerRadius = new(Math.Min(23, Height / 2)); Place(); };
         Closing += (_, e) => { if (!shutdown) { e.Cancel = true; Collapse(); } };
         Apply();
         Check();
         Render(true);
-        var cred = s.Get<Credentials?>("account", null);
+        var cred = demo ? null : Configuration.Load(s);
         if (demo)
             Connect(new Demo());
         else if (cred != null)
@@ -129,6 +130,7 @@ public partial class Shell : Window
         timer.Stop();
         hover.Stop();
         leave.Stop();
+        SystemEvents.UserPreferenceChanged -= StyleChanged;
         SystemEvents.SessionSwitch -= Session;
         SystemEvents.DisplaySettingsChanged -= Display;
         SystemEvents.PowerModeChanged -= Power;
@@ -158,6 +160,8 @@ public partial class Shell : Window
         stage = "Connecting";
         status = "Соединение…";
         void UI(Action a) => Dispatcher.InvokeAsync(() => { if (!shutdown && feed == f) a(); });
+        if (f is Td td)
+            td.LoginLink += link => UI(() => { stage = "QR"; loginLink = link; status = L("Подтверждение входа", "Confirm sign-in"); if (settings?.IsVisible == true && page == 6) Account(); });
         f.Media += (chat, mid, value, audio) => UI(() => Media(chat, mid, value, audio));
         f.Changed += (n, ping) => UI(() => Update(n, ping));
         f.Sent += (id, retry, ok, msg) => UI(() => Delivery(id, retry, ok, msg));
@@ -166,6 +170,10 @@ public partial class Shell : Window
             status = msg;
             if (state != "")
                 stage = state;
+            if (state != "" && state != "QR")
+                loginLink = null;
+            if (state is "Phone" or "Code" or "Password" or "Unsupported")
+                ShowLogin();
             if (state == "Logout")
             {
                 logoutPending = true;
@@ -183,7 +191,7 @@ public partial class Shell : Window
                 Collapse();
                 chats.Clear();
             }
-            if (settings != null && settings.IsVisible)
+            if (settings != null && settings.IsVisible && page == 6)
                 Account();
             if (!vm.Editing)
                 Render(true);
@@ -326,7 +334,8 @@ public partial class Shell : Window
         if (SystemParameters.HighContrast)
             dark = SystemColors.WindowColor.R < 128;
         Platform.SetWindowDisplayAffinity(hwnd, O.Capture ? 17u : 0);
-        Platform.Blur(hwnd, !solid, dark);
+        Platform.Blur(hwnd, !solid && O.Blur, dark);
+        ThemeMenu();
         if (!demo)
         {
             Platform.UnregisterHotKey(hwnd, 1);
@@ -360,7 +369,7 @@ public partial class Shell : Window
         int dx = Math.Max(0, b.Width - (int)Math.Ceiling(Width * scale.DpiScaleX)), dy = Math.Max(0, b.Height - (int)Math.Ceiling(Height * scale.DpiScaleY));
         Platform.SetWindowPos(hwnd, -1, b.Left + dx * (O.Anchor % 3) / 2, b.Top + (O.Anchor >= 3 ? dy : 0), 0, 0, 0x11);
     }
-    int Speed => !SystemParameters.ClientAreaAnimation || solid ? 0 : 180 * O.Motion / 100;
+    int Speed => !SystemParameters.ClientAreaAnimation || solid ? 0 : 230 * O.Motion / 100;
     void Animate(DependencyObject target, DependencyProperty prop, double end, int duration)
     {
         var start = (double)target.GetValue(prop);
@@ -368,7 +377,7 @@ public partial class Shell : Window
         a.BeginAnimation(prop, null);
         target.SetValue(prop, end);
         if (duration > 0 && Math.Abs(start - end) > .001)
-            a.BeginAnimation(prop, new DoubleAnimation(start, end, TimeSpan.FromMilliseconds(duration)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop });
+            a.BeginAnimation(prop, new DoubleAnimation(start, end, TimeSpan.FromMilliseconds(duration)) { EasingFunction = new Spring { EasingMode = EasingMode.EaseIn }, FillBehavior = FillBehavior.Stop });
     }
     void Render(bool force = false)
     {
@@ -379,6 +388,9 @@ public partial class Shell : Window
         current = state;
         if (state is Mode.Suppressed or Mode.Hidden)
         {
+            BeginAnimation(WidthProperty, null);
+            BeginAnimation(HeightProperty, null);
+            BeginAnimation(OpacityProperty, null);
             Hide();
             return;
         }
@@ -392,8 +404,8 @@ public partial class Shell : Window
         int speed = old == state || !IsVisible ? 0 : Speed;
         glass.CornerRadius = new(idle ? 1.5 : 23);
         glass.BorderThickness = new(idle ? 0 : 1);
-        glass.BorderBrush = B(dark ? "#659EBDD8" : "#CCFFFFFF");
-        glass.Background = idle ? Gradient("#5DEAD8", "#A48AF9") : solid ? B(dark ? "#182335" : "#F5F8FF") : dark ? Gradient("#F0263D50", "#EC161829") : Gradient("#F1EFFBFF", "#E5E8E6FC");
+        glass.BorderBrush = Rim(speed > 0);
+        glass.Background = idle ? Gradient("#5DEAD8", "#A48AF9") : Lens(true);
         glass.Padding = new(idle ? 0 : 16, idle ? 0 : 12, idle ? 0 : 16, idle ? 0 : 12);
         if (idle)
             glass.Child = null;
@@ -414,6 +426,3 @@ public partial class Shell : Window
         Place();
     }
 }
-
-
-

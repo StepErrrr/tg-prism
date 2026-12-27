@@ -1,4 +1,4 @@
-param([string]$Compiler)
+param([string]$Compiler,[switch]$IncludeRegistration)
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
 Set-Location "$PSScriptRoot/.."
@@ -8,7 +8,15 @@ dotnet build -c Release --no-restore -warnaserror
 dotnet run --no-build -c Release --project Tests
 $dest="$PWD/artifacts/portable"
 if(Test-Path $dest){throw 'Use a clean artifacts directory'}
-dotnet publish App -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false -p:RestoreLockedMode=true -o $dest
+$config="$PWD/App/obj/developer.json"
+if($IncludeRegistration){
+ if($env:TELEGRAM_API_ID -notmatch '^[1-9][0-9]{0,8}$' -or $env:TELEGRAM_API_HASH -notmatch '^[a-fA-F0-9]{32}$'){throw 'Invalid developer registration'}
+ if(Test-Path $config){throw 'Use a clean App/obj folder'}
+ @{Id=$env:TELEGRAM_API_ID;Hash=$env:TELEGRAM_API_HASH}|ConvertTo-Json -Compress|Set-Content $config -Encoding utf8NoBOM
+}
+try{
+dotnet publish App -p:IncludeRegistration=$($IncludeRegistration.IsPresent) -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false -p:RestoreLockedMode=true -o $dest
+ }finally{if($IncludeRegistration){Remove-Item -LiteralPath $config}}
 if(!(Test-Path "$dest/tdjson.dll")){throw 'Missing TDLib'}
 Copy-Item LICENSE,THIRD-PARTY.md,README.md,README.ru.md -Destination $dest
 Copy-Item docs/licenses $dest -Recurse
@@ -24,5 +32,5 @@ if(!$Compiler){
  $Compiler="$PWD/artifacts/inno/tools/ISCC.exe"
 }
 & $Compiler /Qp packaging/Prism.iss
-[IO.Compression.ZipFile]::CreateFromDirectory($dest,"$PWD/artifacts/TGPrism-0.1.0-x64-Portable.zip")
+[IO.Compression.ZipFile]::CreateFromDirectory($dest,"$PWD/artifacts/TGPrism-0.2.0-x64-Portable.zip")
 Get-ChildItem artifacts/TGPrism-*.exe,artifacts/TGPrism-*.zip | ForEach-Object {"$((Get-FileHash $_.FullName).Hash.ToLower())  $($_.Name)"} | Set-Content artifacts/SHA256SUMS.txt -Encoding ascii

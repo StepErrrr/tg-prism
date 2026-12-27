@@ -1,3 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup><OutputType>WinExe</OutputType><AssemblyName>TGPrism</AssemblyName><UseWPF>true</UseWPF><UseWindowsForms>true</UseWindowsForms><ApplicationIcon>Prism.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest></PropertyGroup>
-<ItemGroup><ProjectReference Include="../Core/Core.csproj"/><ProjectReference Include="../Telegram/Telegram.csproj"/><Using Remove="System.Windows.Forms"/><Using Remove="System.Drawing"/></ItemGroup></Project>
+<ItemGroup><ProjectReference Include="../Core/Core.csproj" /><ProjectReference Include="../Telegram/Telegram.csproj" /><Using Remove="System.Windows.Forms" /><Using Remove="System.Drawing" /></ItemGroup>
+<ItemGroup>
+  <PackageReference Include="QRCoder" Version="1.10.0" />
+</ItemGroup><ItemGroup Condition="'$(IncludeRegistration)'=='true' And Exists('obj/developer.json')"><EmbeddedResource Include="obj/developer.json" LogicalName="Prism.Developer" /></ItemGroup></Project>

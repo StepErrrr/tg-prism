@@ -56,9 +56,15 @@ var vault = new Vault();
 for (int i = 0; i < 110; i++) vault.Add(new(i.ToString(), Vault.Hash(i.ToString())));
 Check(vault.Items.Count == 100 && !vault.Add(vault.Items[0]), "vault");
 string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
-using (var db = new Store(root)) { db.Save("old", new { Width = 999 }); var a = db.Get("old", new Options()); a.Normalize(); Check(a.Width == 64 && a.Duration == 2000, "migration"); db.Save("options", o); Check(db.Get("options", new Options()).Private.Contains(1), "DPAPI"); db.Drop("options"); Check(!db.Get("options", new Options()).Privacy, "delete"); }
+using (var db = new Store(root)) { db.Save("old", new { Width = 999 }); var a = db.Get("old", new Options()); a.Normalize(); Check(a.Width == 64 && a.Duration == 2000, "migration"); o.Language = "en"; o.Tint = 65; o.Blur = false; db.Save("options", o); var loaded = db.Get("options", new Options()); Check(loaded.Language == "en" && loaded.Tint == 65 && !loaded.Blur, "center persistence"); Check(db.Get("options", new Options()).Private.Contains(1), "DPAPI"); db.Drop("options"); Check(!db.Get("options", new Options()).Privacy, "delete"); }
 using (var fake = new Td(new(0, "", ""), root, o))
 {
+    int links = 0;
+    fake.LoginLink += _ => links++;
+    foreach (string link in new[] { "tg://login?token=syntheticA", "tg://login?token=syntheticB", "https://invalid.invalid/" })
+        fake.Handle(new JsonObject { ["@type"] = "updateAuthorizationState", ["authorization_state"] = new JsonObject { ["@type"] = "authorizationStateWaitOtherDeviceConfirmation", ["link"] = link } });
+    Check(links == 2, "QR rotation and rejection");
+    Check(Td.QrRequest()["@type"]!.ToString() == "requestQrCodeAuthentication", "QR command");
     int events = 0;
     fake.Sent += (chat, retry, success, error) => { events++; Check(chat == 1 && retry == 19 && !success, "retry matches failed send"); };
     fake.Handle(JsonNode.Parse("""{"@type":"message","@extra":"send/1","chat_id":1,"id":18,"sending_state":{"@type":"messageSendingStatePending"}}""")!);
@@ -90,4 +96,3 @@ using (var td = new Td(new(0, "", Convert.ToBase64String(new byte[32])), Path.Co
 }
 Directory.Delete(root, true);
 Console.WriteLine($"{passed} checks passed");
-

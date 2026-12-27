@@ -95,11 +95,15 @@ public class Program
             var window = new Shell(store, demo, args);
             app.Run();
         }
-        catch (Exception e) { Forms.MessageBox.Show("TG Prism · " + e.GetType().Name + " · проверьте доступ к локальным данным и компоненты Windows."); }
+        catch (Exception e)
+        {
+            if (demo && args.Contains("--qa"))
+            {
+                File.AppendAllText("qa.txt", e.ToString());
+                Environment.ExitCode = 1;
+                return;
+            }
+            Forms.MessageBox.Show("TG Prism · " + e.GetType().Name + " · проверьте доступ к локальным данным и компоненты Windows.");
+        }
     }
 }
-
-
-
-
-

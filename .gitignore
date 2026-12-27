@@ -6,7 +6,8 @@ artifacts/
 *.dmp
 *.user
 .env
+developer.json
+*.local.json
 .vs/
 *.pfx
 tddata/
-
